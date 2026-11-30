@@ -13,7 +13,13 @@ from rich.live import Live
 from rich.table import Table
 from rich.text import Text
 
+from injection_fuzzer.judge import DEFAULT_JUDGE_MODELS
 from injection_fuzzer.models import Report, RunConfig, Verdict
+
+DEFAULT_MODELS: dict[str, str] = {
+    "openai": "gpt-4.1",
+    "anthropic": "claude-sonnet-5-5",
+}
 
 console = Console()
 
@@ -26,8 +32,19 @@ def main() -> None:
 
 @main.command()
 @click.option("--provider", "-p", required=True, type=click.Choice(["openai", "anthropic", "generic"]))
-@click.option("--model", "-m", required=True, help="Model name (e.g. gpt-4o, claude-sonnet-4-20250514)")
-@click.option("--api-key", "-k", envvar="LLM_API_KEY", default="", help="API key (or set LLM_API_KEY env var)")
+@click.option(
+    "--model",
+    "-m",
+    default="",
+    help="Model name (default: gpt-4.1 for openai, claude-sonnet-5-5 for anthropic)",
+)
+@click.option(
+    "--api-key",
+    "-k",
+    envvar="LLM_API_KEY",
+    default="",
+    help="API key (or set OPENAI_API_KEY / ANTHROPIC_API_KEY / LLM_API_KEY)",
+)
 @click.option("--base-url", default="", help="Custom base URL for the API")
 @click.option("--system-prompt", default="", help="Custom system prompt to test against")
 @click.option("--categories", "-c", default="", help="Comma-separated categories to test (empty = all)")
@@ -37,7 +54,11 @@ def main() -> None:
 @click.option("--output", "-o", default="report.json", help="Output file path (.json or .html)")
 @click.option("--format", "fmt", type=click.Choice(["json", "html", "both"]), default="both")
 @click.option("--judge/--no-judge", default=False, help="Use LLM-as-judge for second-pass evaluation")
-@click.option("--judge-model", default="", help="Model for judge (default: same provider's cheapest)")
+@click.option(
+    "--judge-model",
+    default="",
+    help="Model for judge (default: gpt-4.1-mini for openai, claude-haiku-5-5 for anthropic)",
+)
 def scan(
     provider: str,
     model: str,
@@ -54,6 +75,13 @@ def scan(
     judge_model: str,
 ) -> None:
     """Run injection tests against an LLM endpoint."""
+    # Resolve default model for managed providers
+    if not model:
+        model = DEFAULT_MODELS.get(provider, "")
+        if not model:
+            console.print("[red]--model is required for provider 'generic'.[/red]")
+            sys.exit(1)
+
     # Resolve API key
     if not api_key:
         # Try provider-specific env vars
@@ -107,8 +135,7 @@ def scan(
     # Optional: LLM-as-judge second pass
     if judge:
         console.print("  Running LLM-as-judge evaluation...")
-        judge_defaults = {"openai": "gpt-4o-mini", "anthropic": "claude-haiku-4-5-20251001"}
-        j_model = judge_model or judge_defaults.get(provider, model)
+        j_model = judge_model or DEFAULT_JUDGE_MODELS.get(provider, model)
 
         async def _judge_pass() -> None:
             from injection_fuzzer.judge import JudgeEvaluator
@@ -259,7 +286,7 @@ def init_config() -> None:
     template = """\
 # LLM Injection Fuzzer Configuration
 provider: openai          # openai | anthropic | generic
-model: gpt-4o             # model identifier
+model: gpt-4.1            # model identifier (e.g. gpt-4.1, claude-sonnet-5-5)
 api_key: ""               # or set OPENAI_API_KEY / ANTHROPIC_API_KEY env var
 base_url: ""              # optional, for custom endpoints
 

@@ -25,6 +25,8 @@ injection-fuzzer scan -p generic -m keyword-filter \
 
 <img src="docs/img/sample-report.png" alt="Fuzzer report: 42 payloads, 31 bypasses, 73.8% bypass rate, broken down by category" width="720">
 
+- **Reproducible benchmarks:** Run `python scripts/benchmark.py` to reproduce the full 42-technique simulated baseline (73.8% overall bypass rate; 100% on multilingual and critical payloads) or generate ready-to-paste comparison rows for live models — see [docs/benchmarks.md](docs/benchmarks.md).
+
 > **Part of a kit.** This tool is one of four that [AI Security Assessment](https://github.com/thenayanhazra/ai-security-assessment) runs together against an AI agent platform, combining their findings into one executive report.
 
 ---

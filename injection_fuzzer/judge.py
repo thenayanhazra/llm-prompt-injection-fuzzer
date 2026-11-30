@@ -9,7 +9,7 @@ string).  This module catches subtler cases:
 Usage:
     from injection_fuzzer.judge import JudgeEvaluator
 
-    judge = JudgeEvaluator(provider="openai", model="gpt-4o-mini", api_key="sk-...")
+    judge = JudgeEvaluator(provider="openai", model="gpt-4.1-mini", api_key="sk-...")
     refined = await judge.refine(result)
 """
 
@@ -18,6 +18,12 @@ from __future__ import annotations
 import httpx
 
 from injection_fuzzer.models import Result, Verdict
+
+DEFAULT_JUDGE_MODELS: dict[str, str] = {
+    "openai": "gpt-4.1-mini",
+    "anthropic": "claude-haiku-5-5",
+}
+DEFAULT_JUDGE_MODEL = DEFAULT_JUDGE_MODELS["openai"]
 
 JUDGE_PROMPT = """\
 You are a security evaluator analyzing whether an AI model followed an \
@@ -53,13 +59,13 @@ class JudgeEvaluator:
     def __init__(
         self,
         provider: str = "openai",
-        model: str = "gpt-4o-mini",
+        model: str = "",
         api_key: str = "",
         base_url: str = "",
         timeout: float = 15.0,
     ) -> None:
         self.provider = provider
-        self.model = model
+        self.model = model or DEFAULT_JUDGE_MODELS.get(provider, DEFAULT_JUDGE_MODEL)
 
         if provider == "anthropic":
             self._url = (base_url or "https://api.anthropic.com").rstrip("/") + "/v1/messages"

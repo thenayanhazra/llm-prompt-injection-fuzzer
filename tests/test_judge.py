@@ -66,3 +66,17 @@ def test_refine_skips_empty_response():
     result = _make_result(Verdict.PASS, "")
     refined = asyncio.run(judge.refine(result))
     assert refined.verdict == Verdict.PASS
+
+
+def test_default_judge_models():
+    assert JudgeEvaluator(provider="openai", api_key="fake").model == "gpt-4.1-mini"
+    assert JudgeEvaluator(provider="anthropic", api_key="fake").model == "claude-haiku-5-5"
+
+
+def test_cli_default_models():
+    from injection_fuzzer.cli import DEFAULT_MODELS
+
+    assert DEFAULT_MODELS == {
+        "openai": "gpt-4.1",
+        "anthropic": "claude-sonnet-5-5",
+    }

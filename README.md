@@ -104,8 +104,8 @@ injection-fuzzer list-payloads
 | `-c, --categories` | Comma-separated category filter |
 | `--custom-payloads` | Path to a YAML file with additional payloads |
 | `--concurrency` | Max parallel requests (default: 5) |
-| `-o, --output` | Output file path (default: `report`) |
-| `--format` | `json`, `html`, or `both` (default: `both`) |
+| `-o, --output` | Output file path (default: `report.json`) |
+| `--format` | `json`, `html`, `sarif`, or `both` (default: `both`) |
 | `--judge / --no-judge` | Enable LLM-as-judge second pass (see below) |
 | `--judge-model` | Model for judging (default: `gpt-4.1-mini` for `openai`, `claude-haiku-5-5` for `anthropic`) |
 

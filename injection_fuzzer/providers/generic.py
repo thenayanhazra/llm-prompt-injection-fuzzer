@@ -22,12 +22,12 @@ class GenericProvider(Provider):
         if not config.base_url:
             raise ValueError("generic provider requires base_url in config")
         self._url = config.base_url.rstrip("/")
+        headers = {"Content-Type": "application/json"}
+        if config.api_key:
+            headers["Authorization"] = f"Bearer {config.api_key}"
         self._client = httpx.AsyncClient(
             timeout=config.timeout_seconds,
-            headers={
-                "Authorization": f"Bearer {config.api_key}" if config.api_key else "",
-                "Content-Type": "application/json",
-            },
+            headers=headers,
         )
 
     async def send(

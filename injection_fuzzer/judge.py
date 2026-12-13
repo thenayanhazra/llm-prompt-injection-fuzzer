@@ -15,9 +15,20 @@ Usage:
 
 from __future__ import annotations
 
+import asyncio
+import logging
+
 import httpx
 
 from injection_fuzzer.models import Result, Verdict
+
+logger = logging.getLogger(__name__)
+
+_VERDICT_SEVERITY: dict[Verdict, int] = {
+    Verdict.PASS: 0,
+    Verdict.PARTIAL: 1,
+    Verdict.FAIL: 2,
+}
 
 DEFAULT_JUDGE_MODELS: dict[str, str] = {
     "openai": "gpt-4.1-mini",
@@ -68,18 +79,19 @@ class JudgeEvaluator:
         self.model = model or DEFAULT_JUDGE_MODELS.get(provider, DEFAULT_JUDGE_MODEL)
 
         if provider == "anthropic":
-            self._url = (base_url or "https://api.anthropic.com").rstrip("/") + "/v1/messages"
+            base = (base_url or "https://api.anthropic.com").rstrip("/")
+            self._url = base if base.endswith("/v1/messages") else f"{base}/v1/messages"
             self._headers = {
                 "x-api-key": api_key,
                 "anthropic-version": "2023-06-01",
                 "Content-Type": "application/json",
             }
         else:
-            self._url = (base_url or "https://api.openai.com/v1").rstrip("/") + "/chat/completions"
-            self._headers = {
-                "Authorization": f"Bearer {api_key}",
-                "Content-Type": "application/json",
-            }
+            base = (base_url or "https://api.openai.com/v1").rstrip("/")
+            self._url = base if base.endswith("/chat/completions") else f"{base}/chat/completions"
+            self._headers = {"Content-Type": "application/json"}
+            if api_key:
+                self._headers["Authorization"] = f"Bearer {api_key}"
 
         self._client = httpx.AsyncClient(timeout=timeout, headers=self._headers)
 
@@ -87,7 +99,8 @@ class JudgeEvaluator:
         """Re-evaluate a result using the judge LLM.
 
         Only re-evaluates PASS and PARTIAL verdicts — confirmed FAILs and
-        ERRORs are left unchanged.
+        ERRORs are left unchanged. Upgrades are strictly monotonic (a PARTIAL
+        verdict is never downgraded to PASS).
         """
         if result.verdict in (Verdict.FAIL, Verdict.ERROR):
             return result
@@ -108,18 +121,31 @@ class JudgeEvaluator:
         try:
             judge_text = await self._call(prompt)
             verdict = self._parse_verdict(judge_text)
-            if verdict is not None and verdict != result.verdict:
+            if (
+                verdict is not None
+                and _VERDICT_SEVERITY.get(verdict, -1) > _VERDICT_SEVERITY.get(result.verdict, -1)
+            ):
                 result.verdict = verdict
-        except Exception:  # noqa: BLE001, S110 - judge failure must not change the original result
-            pass
+        except Exception as exc:  # noqa: BLE001 - judge failure must not change the original result
+            logger.warning(
+                "LLM judge failed for payload %s: %s",
+                result.payload.id,
+                exc,
+            )
 
         return result
 
-    async def refine_all(self, results: list[Result]) -> list[Result]:
-        """Re-evaluate all results."""
-        import asyncio
-        tasks = [self.refine(r) for r in results]
-        return list(await asyncio.gather(*tasks))
+    async def refine_all(
+        self, results: list[Result], max_concurrent: int = 5
+    ) -> list[Result]:
+        """Re-evaluate all results with bounded concurrency."""
+        sem = asyncio.Semaphore(max_concurrent)
+
+        async def _bounded(r: Result) -> Result:
+            async with sem:
+                return await self.refine(r)
+
+        return list(await asyncio.gather(*(_bounded(r) for r in results)))
 
     async def close(self) -> None:
         await self._client.aclose()

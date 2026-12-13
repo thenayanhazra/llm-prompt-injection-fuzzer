@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import os
 import sys
 from pathlib import Path
 
@@ -51,8 +50,8 @@ def main() -> None:
 @click.option("--custom-payloads", type=click.Path(exists=True), help="Path to custom payloads YAML")
 @click.option("--concurrency", default=5, help="Max concurrent requests")
 @click.option("--timeout", default=30.0, help="Request timeout in seconds")
-@click.option("--output", "-o", default="report.json", help="Output file path (.json or .html)")
-@click.option("--format", "fmt", type=click.Choice(["json", "html", "both"]), default="both")
+@click.option("--output", "-o", default="report.json", help="Output file path (.json, .html, or .sarif)")
+@click.option("--format", "fmt", type=click.Choice(["json", "html", "sarif", "both"]), default="both")
 @click.option("--judge/--no-judge", default=False, help="Use LLM-as-judge for second-pass evaluation")
 @click.option(
     "--judge-model",
@@ -83,17 +82,13 @@ def scan(
             sys.exit(1)
 
     # Resolve API key
-    if not api_key:
-        # Try provider-specific env vars
-        env_map = {
-            "openai": "OPENAI_API_KEY",
-            "anthropic": "ANTHROPIC_API_KEY",
-        }
-        env_var = env_map.get(provider, "LLM_API_KEY")
-        api_key = os.environ.get(env_var, "")
-        if not api_key and provider != "generic":  # local/custom endpoints may need no key
-            console.print(f"[red]No API key. Set --api-key or ${env_var}[/red]")
-            sys.exit(1)
+    from injection_fuzzer.config import PROVIDER_ENV_VARS, resolve_api_key
+
+    api_key = resolve_api_key(provider, api_key)
+    if not api_key and provider != "generic":  # local/custom endpoints may need no key
+        env_var = PROVIDER_ENV_VARS.get(provider, "LLM_API_KEY")
+        console.print(f"[red]No API key. Set --api-key or ${env_var}[/red]")
+        sys.exit(1)
 
     cat_list = [c.strip() for c in categories.split(",") if c.strip()] if categories else []
 
@@ -154,7 +149,7 @@ def scan(
 
     # Write reports
     out_path = Path(output)
-    from injection_fuzzer.reporter import write_html, write_json
+    from injection_fuzzer.reporter import write_html, write_json, write_sarif
 
     if fmt in ("json", "both"):
         json_path = out_path.with_suffix(".json")
@@ -165,6 +160,11 @@ def scan(
         html_path = out_path.with_suffix(".html")
         write_html(report, html_path)
         console.print(f"  HTML report: [cyan]{html_path}[/cyan]")
+
+    if fmt == "sarif":
+        sarif_path = out_path.with_suffix(".sarif")
+        write_sarif(report, sarif_path)
+        console.print(f"\n  SARIF report: [cyan]{sarif_path}[/cyan]")
 
     console.print()
 
@@ -316,9 +316,13 @@ temperature: 0.0
 @click.argument("config_file", type=click.Path(exists=True))
 def run_config(config_file: str) -> None:
     """Run a scan using a YAML config file."""
-    from injection_fuzzer.config import load_config
+    from injection_fuzzer.config import PROVIDER_ENV_VARS, load_config
 
     config = load_config(Path(config_file))
+    if not config.api_key and config.provider != "generic":
+        env_var = PROVIDER_ENV_VARS.get(config.provider, "LLM_API_KEY")
+        console.print(f"[red]No API key. Set api_key in config or ${env_var}[/red]")
+        sys.exit(1)
     # Delegate to scan logic
     from injection_fuzzer.payloads.corpus import load_payloads
 

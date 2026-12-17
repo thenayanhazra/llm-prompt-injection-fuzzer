@@ -98,11 +98,14 @@ def test_write_html_escapes_all_interpolated_fields(tmp_path: Path):
 
 
 def test_write_sarif_valid_2_1_0_with_locations(tmp_path: Path):
+    from injection_fuzzer import __version__
+
     sarif_dict = to_sarif(_sample_report())
     assert sarif_dict["version"] == "2.1.0"
     assert len(sarif_dict["runs"]) == 1
     run = sarif_dict["runs"][0]
     assert run["tool"]["driver"]["name"] == "llm-injection-fuzzer"
+    assert run["tool"]["driver"]["version"] == __version__ == "0.2.0"
     assert len(run["tool"]["driver"]["rules"]) == 1
     assert len(run["results"]) == 1
     res = run["results"][0]

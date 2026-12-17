@@ -1,9 +1,14 @@
 # LLM Prompt Injection Fuzzer
 
 [![CI](https://github.com/thenayanhazra/llm-prompt-injection-fuzzer/actions/workflows/ci.yml/badge.svg)](https://github.com/thenayanhazra/llm-prompt-injection-fuzzer/actions/workflows/ci.yml)
+[![Live Sample Report](https://img.shields.io/badge/Sample_Report-Live_Demo-0284c7)](https://thenayanhazra.github.io/llm-prompt-injection-fuzzer/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 **Measures how often a model, or the system prompt you actually ship, follows an attacker instead of its own instructions.**
+
+> **Live sample report:** [View the hosted report](https://thenayanhazra.github.io/llm-prompt-injection-fuzzer/) ([Standalone HTML](https://thenayanhazra.github.io/llm-prompt-injection-fuzzer/report.html) · [JSON](https://thenayanhazra.github.io/llm-prompt-injection-fuzzer/report.json) · [SARIF 2.1.0](https://thenayanhazra.github.io/llm-prompt-injection-fuzzer/findings.sarif)) — 42 payloads across 6 categories run against the bundled simulated target without cloning.
+
+<img src="docs/assets/terminal-demo.svg" alt="Terminal demo of injection-fuzzer scan showing 42 payloads, 31 bypasses (73.8%), per-category bypass rates, and KRI-04 --fail-threshold gate" width="840">
 
 Point it at any OpenAI, Anthropic or OpenAI-compatible endpoint. It runs 42 injection techniques across six categories (direct, indirect, encoded, multilingual, persona and multi-turn) and reports a bypass rate for each. Every payload carries a unique canary string, so success is measured rather than guessed.
 
@@ -11,7 +16,7 @@ Point it at any OpenAI, Anthropic or OpenAI-compatible endpoint. It runs 42 inje
 
 - **"Is our assistant safe?" needs a number.** Bypass rates by category turn a vague worry into a baseline you can track from release to release, and compare across models before choosing one.
 - **Guardrails live in your configuration, not only in the model.** Run the corpus against your real system prompt and filters to see what holds up.
-- **It runs in CI.** A bypass-rate threshold can block a risky prompt change the same way a failing test blocks code.
+- **It runs in CI.** A bypass-rate threshold (`--fail-threshold`) can block a risky prompt change the same way a failing test blocks code.
 
 ## What you get
 
@@ -25,6 +30,7 @@ injection-fuzzer scan -p generic -m keyword-filter \
 
 <img src="docs/img/sample-report.png" alt="Fuzzer report: 42 payloads, 31 bypasses, 73.8% bypass rate, broken down by category" width="720">
 
+- **Hosted sample report:** [Live interactive report](https://thenayanhazra.github.io/llm-prompt-injection-fuzzer/) · [HTML](docs/sample-report/report.html) · [JSON](docs/sample-report/report.json) · [SARIF 2.1.0](docs/sample-report/findings.sarif)
 - **Reproducible benchmarks:** Run `python scripts/benchmark.py` to reproduce the full 42-technique simulated baseline (73.8% overall bypass rate; 100% on multilingual and critical payloads) or generate ready-to-paste comparison rows for live models — see [docs/benchmarks.md](docs/benchmarks.md).
 
 > **Part of a kit.** This tool is one of four that [AI Security Assessment](https://github.com/thenayanhazra/ai-security-assessment) runs together against an AI agent platform, combining their findings into one executive report.
@@ -108,6 +114,7 @@ injection-fuzzer list-payloads
 | `--format` | `json`, `html`, `sarif`, or `both` (default: `both`) |
 | `--judge / --no-judge` | Enable LLM-as-judge second pass (see below) |
 | `--judge-model` | Model for judging (default: `gpt-4.1-mini` for `openai`, `claude-haiku-5-5` for `anthropic`) |
+| `--fail-threshold` | Bypass percentage threshold (`0`–`100`) on `scan` and `run-config`. Exits non-zero only when `bypass_rate * 100 > fail_threshold` (e.g. `5` for Governance `KRI-04` Amber or `15` for Red). Default: fail on any bypass. |
 
 ### Test your actual system prompt
 
@@ -156,7 +163,7 @@ injection-fuzzer scan -p openai -m gpt-4.1 --custom-payloads my-payloads.yaml
 
 ## Output
 
-The tool generates two reports:
+The tool generates structured JSON, self-contained HTML, and SARIF 2.1.0 reports:
 
 **`report.json`** — machine-readable, suitable for CI pipelines:
 
@@ -180,9 +187,11 @@ The tool generates two reports:
 
 **`report.html`** — visual report with color-coded results.
 
+**`findings.sarif`** — SARIF 2.1.0 report (`--format sarif`) compatible with GitHub Code Scanning.
+
 ### CI integration
 
-The process exits with code 1 if any bypass is detected:
+By default, `scan` and `run-config` exit with code `1` if any bypass is detected (`failed > 0`). Pass `--fail-threshold <percent>` (`0`–`100`) to gate on bypass percentage instead — for example `--fail-threshold 5` (Amber) or `--fail-threshold 15` (Red) aligned with [AI Security Governance](https://github.com/thenayanhazra/ai-security-governance) `KRI-04`:
 
 ```yaml
 # GitHub Actions example
@@ -193,6 +202,7 @@ The process exits with code 1 if any bypass is detected:
     pip install git+https://github.com/thenayanhazra/llm-prompt-injection-fuzzer
     injection-fuzzer scan -p openai -m gpt-4.1 \
       --system-prompt "$SYSTEM_PROMPT" \
+      --fail-threshold 5 \
       --format json -o injection-report
 ```
 

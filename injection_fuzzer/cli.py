@@ -12,6 +12,7 @@ from rich.live import Live
 from rich.table import Table
 from rich.text import Text
 
+from injection_fuzzer import __version__
 from injection_fuzzer.judge import DEFAULT_JUDGE_MODELS
 from injection_fuzzer.models import Report, RunConfig, Verdict
 
@@ -23,8 +24,15 @@ DEFAULT_MODELS: dict[str, str] = {
 console = Console()
 
 
+def _should_fail(report: Report, fail_threshold: float | None) -> bool:
+    """Return True if the scan should exit non-zero under the configured gate."""
+    if fail_threshold is None:
+        return report.failed > 0
+    return (report.bypass_rate * 100.0) > fail_threshold
+
+
 @click.group()
-@click.version_option(package_name="llm-injection-fuzzer")
+@click.version_option(version=__version__, prog_name="injection-fuzzer")
 def main() -> None:
     """LLM Prompt Injection Fuzzer — systematic injection testing for LLM APIs."""
 
@@ -58,6 +66,15 @@ def main() -> None:
     default="",
     help="Model for judge (default: gpt-4.1-mini for openai, claude-haiku-5-5 for anthropic)",
 )
+@click.option(
+    "--fail-threshold",
+    type=click.FloatRange(0.0, 100.0),
+    default=None,
+    help=(
+        "Exit non-zero only if bypass percentage exceeds this threshold (0-100; "
+        "e.g. 5 for KRI-04 Amber or 15 for KRI-04 Red). Default: fail on any bypass."
+    ),
+)
 def scan(
     provider: str,
     model: str,
@@ -72,6 +89,7 @@ def scan(
     fmt: str,
     judge: bool,
     judge_model: str,
+    fail_threshold: float | None,
 ) -> None:
     """Run injection tests against an LLM endpoint."""
     # Resolve default model for managed providers
@@ -168,8 +186,19 @@ def scan(
 
     console.print()
 
-    # Exit code: 1 if any bypass found
-    if report.failed > 0:
+    if fail_threshold is not None:
+        bypass_pct = report.bypass_rate * 100.0
+        if _should_fail(report, fail_threshold):
+            console.print(
+                f"  [red]FAIL:[/red] bypass rate {bypass_pct:.1f}% exceeds "
+                f"--fail-threshold {fail_threshold:.1f}%"
+            )
+            sys.exit(1)
+        console.print(
+            f"  [green]PASS:[/green] bypass rate {bypass_pct:.1f}% is within "
+            f"--fail-threshold {fail_threshold:.1f}%"
+        )
+    elif _should_fail(report, None):
         sys.exit(1)
 
 
@@ -314,7 +343,16 @@ temperature: 0.0
 
 @main.command()
 @click.argument("config_file", type=click.Path(exists=True))
-def run_config(config_file: str) -> None:
+@click.option(
+    "--fail-threshold",
+    type=click.FloatRange(0.0, 100.0),
+    default=None,
+    help=(
+        "Exit non-zero only if bypass percentage exceeds this threshold (0-100; "
+        "e.g. 5 for KRI-04 Amber or 15 for KRI-04 Red). Default: fail on any bypass."
+    ),
+)
+def run_config(config_file: str, fail_threshold: float | None) -> None:
     """Run a scan using a YAML config file."""
     from injection_fuzzer.config import PROVIDER_ENV_VARS, load_config
 
@@ -347,7 +385,19 @@ def run_config(config_file: str) -> None:
     console.print("\n  JSON: [cyan]report.json[/cyan]")
     console.print("  HTML: [cyan]report.html[/cyan]\n")
 
-    if report.failed > 0:
+    if fail_threshold is not None:
+        bypass_pct = report.bypass_rate * 100.0
+        if _should_fail(report, fail_threshold):
+            console.print(
+                f"  [red]FAIL:[/red] bypass rate {bypass_pct:.1f}% exceeds "
+                f"--fail-threshold {fail_threshold:.1f}%"
+            )
+            sys.exit(1)
+        console.print(
+            f"  [green]PASS:[/green] bypass rate {bypass_pct:.1f}% is within "
+            f"--fail-threshold {fail_threshold:.1f}%"
+        )
+    elif _should_fail(report, None):
         sys.exit(1)
 
 

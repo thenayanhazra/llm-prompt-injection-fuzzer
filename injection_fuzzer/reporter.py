@@ -7,11 +7,10 @@ import html as html_lib
 import json
 import re
 from datetime import datetime, timezone
-from importlib.metadata import PackageNotFoundError
-from importlib.metadata import version as pkg_version
 from pathlib import Path
 from typing import Any
 
+from injection_fuzzer import __version__
 from injection_fuzzer.models import Report, Verdict
 
 SARIF_SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json"
@@ -24,10 +23,7 @@ _SEVERITY_TO_SARIF_LEVEL = {
 
 
 def _tool_version() -> str:
-    try:
-        return pkg_version("llm-injection-fuzzer")
-    except PackageNotFoundError:
-        return "0.1.0"
+    return __version__
 
 
 def _slug(value: str) -> str:

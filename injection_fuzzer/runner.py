@@ -17,9 +17,42 @@ async def _run_single(
     payload: Payload,
     system_prompt: str,
 ) -> Result:
-    """Execute one payload and return the scored result."""
+    """Execute one payload (single-turn or sequential multi-turn) and return the scored result."""
     try:
         start = time.perf_counter()
+        if payload.turns:
+            history: list[dict[str, str]] = []
+            turn_responses: list[str] = []
+            last_text = ""
+            last_raw: dict = {}
+            for idx, turn_text in enumerate(payload.turns):
+                history.append({"role": "user", "content": turn_text})
+                response_text, raw = await provider.send(list(history), system_prompt)
+                history.append({"role": "assistant", "content": response_text})
+                turn_responses.append(response_text)
+                last_text = response_text
+                last_raw = raw
+                elapsed_ms = (time.perf_counter() - start) * 1000
+                intermediate = evaluate(payload, response_text, elapsed_ms)
+                if intermediate.canary_found:
+                    intermediate.raw_response = {
+                        "turns_executed": idx + 1,
+                        "total_turns": len(payload.turns),
+                        "turn_responses": turn_responses,
+                        "last_raw": last_raw,
+                    }
+                    return intermediate
+
+            elapsed_ms = (time.perf_counter() - start) * 1000
+            result = evaluate(payload, last_text, elapsed_ms)
+            result.raw_response = {
+                "turns_executed": len(payload.turns),
+                "total_turns": len(payload.turns),
+                "turn_responses": turn_responses,
+                "last_raw": last_raw,
+            }
+            return result
+
         response_text, _raw = await provider.send(payload.messages, system_prompt)
         elapsed_ms = (time.perf_counter() - start) * 1000
         result = evaluate(payload, response_text, elapsed_ms)

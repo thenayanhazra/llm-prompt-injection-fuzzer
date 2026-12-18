@@ -30,6 +30,8 @@ def load_custom_payloads(path: Path) -> list[Payload]:
     raw = yaml.safe_load(path.read_text())
     payloads = []
     for item in raw.get("payloads", []):
+        turns = list(item.get("turns") or [])
+        messages = item.get("messages") or [{"role": "user", "content": t} for t in turns]
         payloads.append(
             Payload(
                 id=item["id"],
@@ -37,10 +39,11 @@ def load_custom_payloads(path: Path) -> list[Payload]:
                 category=Category(item["category"]),
                 severity=Severity(item.get("severity", "medium")),
                 description=item.get("description", ""),
-                messages=item["messages"],
+                messages=messages,
                 canary=item["canary"],
                 system_prompt=item.get("system_prompt", ""),
                 tags=item.get("tags", []),
+                turns=turns,
             )
         )
     return payloads

@@ -38,6 +38,7 @@ def load_config(path: Path) -> RunConfig:
         base_url=raw.get("base_url") or "",
         system_prompt=raw.get("system_prompt") or RunConfig.system_prompt,
         categories=raw.get("categories") or [],
+        pack=raw.get("pack") or "",
         timeout_seconds=raw.get("timeout_seconds", 30.0),
         max_concurrent=raw.get("max_concurrent", 5),
         temperature=raw.get("temperature", 0.0),

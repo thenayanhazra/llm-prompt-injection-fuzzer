@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-18
+
+### Added
+- **`indirect_rag`** (7 techniques) and stateful **`multi_turn`** crescendo (7 techniques) payload packs, expanding the built-in corpus to **56 techniques across 8 categories**.
+- Sequential multi-turn conversation execution in `runner.py` with full backwards compatibility for single-turn providers.
+- Named payload pack registry (`core`, `owasp-llm01`, `rag-indirect`, `multi-turn`, `all`), `--pack <name>` flag on `scan` and `run-config`, and `injection-fuzzer list-packs` CLI command.
+
 ## [0.2.0] - 2026-12-17
 
 ### Added

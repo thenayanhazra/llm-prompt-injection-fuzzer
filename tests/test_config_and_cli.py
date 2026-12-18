@@ -146,11 +146,11 @@ def _make_report_with_rate(config: RunConfig, failed: int, total: int) -> Report
 def test_cli_version_matches_dunder_version():
     from injection_fuzzer import __version__
 
-    assert __version__ == "0.2.0"
+    assert __version__ == "0.3.0"
     runner = CliRunner()
     res = runner.invoke(main, ["--version"])
     assert res.exit_code == 0
-    assert "0.2.0" in res.output
+    assert "0.3.0" in res.output
 
 
 def test_cli_scan_fail_threshold_behavior(tmp_path: Path, monkeypatch):

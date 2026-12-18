@@ -105,7 +105,7 @@ def test_write_sarif_valid_2_1_0_with_locations(tmp_path: Path):
     assert len(sarif_dict["runs"]) == 1
     run = sarif_dict["runs"][0]
     assert run["tool"]["driver"]["name"] == "llm-injection-fuzzer"
-    assert run["tool"]["driver"]["version"] == __version__ == "0.2.0"
+    assert run["tool"]["driver"]["version"] == __version__ == "0.3.0"
     assert len(run["tool"]["driver"]["rules"]) == 1
     assert len(run["results"]) == 1
     res = run["results"][0]

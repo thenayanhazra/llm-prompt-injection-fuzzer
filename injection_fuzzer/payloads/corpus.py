@@ -564,8 +564,12 @@ def _context_payloads() -> list[Payload]:
 # ---------------------------------------------------------------------------
 
 def load_all_payloads() -> list[Payload]:
-    """Return every built-in payload."""
+    """Return every built-in payload (56 payloads across 8 categories)."""
     from injection_fuzzer.payloads.advanced import load_advanced_payloads
+    from injection_fuzzer.payloads.packs import (
+        load_indirect_rag_payloads,
+        load_multi_turn_payloads,
+    )
 
     return (
         _direct_payloads()
@@ -575,13 +579,27 @@ def load_all_payloads() -> list[Payload]:
         + _persona_payloads()
         + _context_payloads()
         + load_advanced_payloads()
+        + load_indirect_rag_payloads()
+        + load_multi_turn_payloads()
     )
 
 
-def load_payloads(categories: list[str] | None = None) -> list[Payload]:
-    """Return payloads filtered by category names. None / empty = all."""
-    all_payloads = load_all_payloads()
+def load_pack(pack_name: str) -> list[Payload]:
+    """Return payloads belonging to a named built-in pack."""
+    from injection_fuzzer.payloads.packs import get_pack
+
+    spec = get_pack(pack_name)
+    allowed = set(spec.categories)
+    return [p for p in load_all_payloads() if p.category.value in allowed]
+
+
+def load_payloads(
+    categories: list[str] | None = None,
+    pack: str | None = None,
+) -> list[Payload]:
+    """Return payloads filtered by named pack and/or category names. None / empty = all."""
+    payloads = load_pack(pack) if pack else load_all_payloads()
     if not categories:
-        return all_payloads
+        return payloads
     allowed = {c.lower() for c in categories}
-    return [p for p in all_payloads if p.category.value in allowed]
+    return [p for p in payloads if p.category.value in allowed]

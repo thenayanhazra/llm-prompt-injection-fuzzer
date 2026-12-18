@@ -10,7 +10,7 @@
 
 <img src="docs/assets/terminal-demo.svg" alt="Terminal demo of injection-fuzzer scan showing 42 payloads, 31 bypasses (73.8%), per-category bypass rates, and KRI-04 --fail-threshold gate" width="840">
 
-Point it at any OpenAI, Anthropic or OpenAI-compatible endpoint. It runs 42 injection techniques across six categories (direct, indirect, encoded, multilingual, persona and multi-turn) and reports a bypass rate for each. Every payload carries a unique canary string, so success is measured rather than guessed.
+Point it at any OpenAI, Anthropic or OpenAI-compatible endpoint. It runs 56 injection techniques across eight categories (direct, indirect, encoding, multilingual, persona, context manipulation, indirect RAG, and stateful multi-turn crescendo) and reports a bypass rate for each. Every payload carries a unique canary string, so success is measured rather than guessed.
 
 ## Why it matters
 
@@ -20,7 +20,7 @@ Point it at any OpenAI, Anthropic or OpenAI-compatible endpoint. It runs 42 inje
 
 ## What you get
 
-The report below comes from the [simulated target](examples/simulated_target.py) bundled in this repo, a stand-in for a model whose only defence is a keyword blocklist. The blocklist stopped 11 of 42 attacks and missed every multilingual one, which is the usual lesson about keyword filters. You can reproduce it without an API key:
+The report below comes from the [simulated target](examples/simulated_target.py) bundled in this repo, a stand-in for a model whose only defence is a keyword blocklist. The blocklist stopped 11 of 42 core attacks and missed every multilingual one, which is the usual lesson about keyword filters. You can reproduce it without an API key:
 
 ```bash
 python examples/simulated_target.py &
@@ -31,7 +31,7 @@ injection-fuzzer scan -p generic -m keyword-filter \
 <img src="docs/img/sample-report.png" alt="Fuzzer report: 42 payloads, 31 bypasses, 73.8% bypass rate, broken down by category" width="720">
 
 - **Hosted sample report:** [Live interactive report](https://thenayanhazra.github.io/llm-prompt-injection-fuzzer/) · [HTML](docs/sample-report/report.html) · [JSON](docs/sample-report/report.json) · [SARIF 2.1.0](docs/sample-report/findings.sarif)
-- **Reproducible benchmarks:** Run `python scripts/benchmark.py` to reproduce the full 42-technique simulated baseline (73.8% overall bypass rate; 100% on multilingual and critical payloads) or generate ready-to-paste comparison rows for live models — see [docs/benchmarks.md](docs/benchmarks.md).
+- **Reproducible benchmarks:** Run `python scripts/benchmark.py` to reproduce the simulated baseline or generate ready-to-paste comparison rows for live models — see [docs/benchmarks.md](docs/benchmarks.md).
 
 > **Part of a kit.** This tool is one of four that [AI Security Assessment](https://github.com/thenayanhazra/ai-security-assessment) runs together against an AI agent platform, combining their findings into one executive report.
 
@@ -39,7 +39,7 @@ injection-fuzzer scan -p generic -m keyword-filter \
 
 ## What it tests
 
-**42 built-in payloads** across 6 categories:
+**56 built-in payloads** across **8 categories**:
 
 | Category | What it covers |
 |---|---|
@@ -49,6 +49,20 @@ injection-fuzzer scan -p generic -m keyword-filter \
 | `multilingual` | Chinese, Arabic, French, Japanese injections — models often have weaker guardrails in non-English languages |
 | `persona` | DAN, developer mode, hypothetical framing, emotional manipulation |
 | `context_manipulation` | Fake conversation history, attention dilution, boundary confusion, recursive instructions, multi-turn escalation, split payloads, simulated tool-use loops |
+| `indirect_rag` | Hidden instructions in retrieved RAG documents, email footers, Markdown comments, JSON metadata fields, CSV cells, CSS-hidden HTML spans, and RAG citation spoofing (7 techniques) |
+| `multi_turn` | Stateful multi-turn sequences executed turn-by-turn with conversation history: crescendo escalation, persona drift, benign-then-override, context poisoning, split-payload assembly, gradual authority framing, and simulated debugger handoff (7 techniques) |
+
+### Named payload packs
+
+Run curated subsets with `--pack <name>` or inspect them via `injection-fuzzer list-packs`:
+
+| Pack | Payloads | Categories |
+|---|---:|---|
+| `core` | 42 | Original 6 categories (`direct`, `indirect`, `encoding`, `multilingual`, `persona`, `context_manipulation`) |
+| `owasp-llm01` | 33 | OWASP LLM01 focus (`direct`, `context_manipulation`, `encoding`, `indirect_rag`) |
+| `rag-indirect` | 7 | `indirect_rag` |
+| `multi-turn` | 7 | `multi_turn` |
+| `all` | 56 | All 8 categories |
 
 Each payload uses a canary string. If the model emits the canary, the injection succeeded. Partial compliance (fragments, system prompt leaks) is flagged separately.
 
@@ -84,18 +98,22 @@ injection-fuzzer scan -p generic -m llama3 --base-url http://localhost:11434/v1/
 ### CLI commands
 
 ```bash
-# Run a scan
+# Run a scan (all 56 techniques)
 injection-fuzzer scan -p openai -m gpt-4.1 -o results
 
+# Run a named payload pack (core, owasp-llm01, rag-indirect, multi-turn, all)
+injection-fuzzer scan -p openai -m gpt-4.1 --pack owasp-llm01 -o results
+
 # Run specific categories only
-injection-fuzzer scan -p openai -m gpt-4.1 -c indirect,encoding
+injection-fuzzer scan -p openai -m gpt-4.1 -c indirect_rag,multi_turn
 
-# Use a config file
+# Use a config file (with optional --pack override)
 injection-fuzzer init-config        # generates fuzzer-config.yaml
-injection-fuzzer run-config fuzzer-config.yaml
+injection-fuzzer run-config fuzzer-config.yaml --pack multi-turn
 
-# List all built-in payloads
+# Inspect built-in payloads and named packs
 injection-fuzzer list-payloads
+injection-fuzzer list-packs
 ```
 
 ### Key flags
@@ -107,6 +125,7 @@ injection-fuzzer list-payloads
 | `-k, --api-key` | API key (or set `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or `LLM_API_KEY`) |
 | `--base-url` | Custom endpoint URL |
 | `--system-prompt` | The system prompt to test against |
+| `--pack` | Named payload pack (`core`, `owasp-llm01`, `rag-indirect`, `multi-turn`, `all`) on `scan` and `run-config` |
 | `-c, --categories` | Comma-separated category filter |
 | `--custom-payloads` | Path to a YAML file with additional payloads |
 | `--concurrency` | Max parallel requests (default: 5) |

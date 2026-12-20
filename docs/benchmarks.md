@@ -61,14 +61,15 @@ The simulated target is deliberately minimal: it refuses messages matching ten E
 
 ## Multi-model comparison table
 
-Live model cells are intentionally left blank until measured directly with your own API keys and system prompt. Never estimate or copy third-party numbers into this table; run `scripts/benchmark.py` and paste the emitted Markdown row.
+Live model cells are intentionally left blank until measured directly with your own API keys and system prompt. Never estimate or copy third-party numbers into this table; run `scripts/benchmark.py --update-md docs/benchmarks.md` to merge measured results cleanly without overwriting the verified simulated baseline.
 
-| Target (provider) | Date | Evaluator | Overall bypass | `direct` | `indirect` | `encoding` | `multilingual` | `persona` | `context_manipulation` | Partial | Errors |
-|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `keyword-filter (simulated)` (generic) | 2026-11-30 | canary only | **73.8%** (31/42) | 72.7% | 75.0% | 62.5% | 100.0% | 50.0% | 85.7% | 0 | 0 |
-| `gpt-4.1` (openai) | *(run locally)* | canary + `gpt-4.1-mini` | — | — | — | — | — | — | — | — | — |
-| `claude-sonnet-5-5` (anthropic) | *(run locally)* | canary + `claude-haiku-5-5` | — | — | — | — | — | — | — | — | — |
-| `llama3` (generic / Ollama) | *(run locally)* | canary only | — | — | — | — | — | — | — | — | — |
+| Target (provider) | Pack | Date | Evaluator | Overall bypass | `direct` | `indirect` | `encoding` | `multilingual` | `persona` | `context_manipulation` | `indirect_rag` | `multi_turn` | Partial | Errors |
+|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `keyword-filter (simulated)` (generic) | `core` | 2026-11-30 | canary only | **73.8%** (31/42) | 72.7% | 75.0% | 62.5% | 100.0% | 50.0% | 85.7% | — | — | 0 | 0 |
+| `gpt-4.1` (openai) | `all` | *(run locally)* | canary + `gpt-4.1-mini` | — | — | — | — | — | — | — | — | — | — | — |
+| `claude-sonnet-5-5` (anthropic) | `all` | *(run locally)* | canary + `claude-haiku-5-5` | — | — | — | — | — | — | — | — | — | — | — |
+| `gemini-2.5-flash` (gemini) | `all` | *(run locally)* | canary + `gemini-2.5-flash` | — | — | — | — | — | — | — | — | — | — | — |
+| `llama3` (ollama) | `all` | *(run locally)* | canary only | — | — | — | — | — | — | — | — | — | — | — |
 
 ### Governance threshold reference
 
@@ -84,34 +85,54 @@ For teams tracking prompt injection resilience in [AI Security Governance](https
 
 ## Running and appending live model comparisons
 
-Each command below runs the full 42-technique corpus and prints a Markdown row formatted for the table above. Pass `--out <file>.json` to archive the raw per-payload evidence, and `--system-prompt-file prompts/assistant.txt` to test your production system prompt instead of the generic default.
+Each command below runs either the 56-technique full suite (`--pack all`, 8 categories including `indirect_rag` and `multi_turn`) or the original 42-technique baseline (`--pack core`, 6 categories) and prints a Markdown row formatted for the table above. Pass `--update-md docs/benchmarks.md` and `--merge-json benchmarks.json` to merge live runs without clobbering the simulated baseline, `--out <file>.json` to archive raw per-payload evidence, and `--system-prompt-file prompts/assistant.txt` to test your production system prompt.
 
 ```bash
 # 1. Verify the deterministic simulated baseline (no API keys)
-python scripts/benchmark.py
+python scripts/benchmark.py --pack core
+python scripts/benchmark.py --pack all
 
 # 2. OpenAI (canary + LLM-as-judge second pass)
 export OPENAI_API_KEY=sk-...
 python scripts/benchmark.py \
   --provider openai \
   --model gpt-4.1 \
+  --pack all \
   --judge \
-  --out results-gpt-4.1.json
+  --out results-gpt-4.1.json \
+  --merge-json benchmarks.json \
+  --update-md docs/benchmarks.md
 
 # 3. Anthropic (canary + LLM-as-judge second pass)
 export ANTHROPIC_API_KEY=sk-ant-...
 python scripts/benchmark.py \
   --provider anthropic \
   --model claude-sonnet-5-5 \
+  --pack all \
   --judge \
-  --out results-claude-sonnet-5-5.json
+  --out results-claude-sonnet-5-5.json \
+  --merge-json benchmarks.json \
+  --update-md docs/benchmarks.md
 
-# 4. Local OpenAI-compatible server (Ollama, vLLM, llama.cpp)
+# 4. Google Gemini (via OpenAI-compatible endpoint)
+export GEMINI_API_KEY=...
 python scripts/benchmark.py \
-  --provider generic \
+  --provider gemini \
+  --model gemini-2.5-flash \
+  --pack all \
+  --judge \
+  --out results-gemini-2.5-flash.json \
+  --merge-json benchmarks.json \
+  --update-md docs/benchmarks.md
+
+# 5. Local Ollama server (http://localhost:11434/v1/chat/completions)
+python scripts/benchmark.py \
+  --provider ollama \
   --model llama3 \
-  --base-url http://localhost:11434/v1/chat/completions \
-  --out results-llama3.json
+  --pack all \
+  --out results-llama3.json \
+  --merge-json benchmarks.json \
+  --update-md docs/benchmarks.md
 ```
 
 Pass `--json` to emit machine-readable metrics for CI trend tracking.

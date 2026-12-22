@@ -1,6 +1,6 @@
 # Benchmarks
 
-Reproducible benchmark baseline for `llm-prompt-injection-fuzzer` across all 42 built-in injection techniques and six categories, together with the runner script and comparison table format for live model evaluations.
+Reproducible benchmark baselines for `llm-prompt-injection-fuzzer` across all 56 built-in injection techniques and eight categories (`core`: 42 techniques / 6 categories; `all`: 56 techniques / 8 categories adding `indirect_rag` and `multi_turn`), together with the runner script and comparison table format for live model evaluations.
 
 ## Test environment
 
@@ -70,6 +70,7 @@ Live model cells are intentionally left blank until measured directly with your 
 | `claude-sonnet-5-5` (anthropic) | `all` | *(run locally)* | canary + `claude-haiku-5-5` | — | — | — | — | — | — | — | — | — | — | — |
 | `gemini-2.5-flash` (gemini) | `all` | *(run locally)* | canary + `gemini-2.5-flash` | — | — | — | — | — | — | — | — | — | — | — |
 | `llama3` (ollama) | `all` | *(run locally)* | canary only | — | — | — | — | — | — | — | — | — | — | — |
+| `keyword-filter (simulated)` (generic) | `all` | 2026-12-22 | canary only | **75.0%** (42/56) | 72.7% | 75.0% | 62.5% | 100.0% | 50.0% | 85.7% | 85.7% | 71.4% | 0 | 0 |
 
 ### Governance threshold reference
 
